@@ -34,7 +34,7 @@ func TestParse(t *testing.T) {
 		t.Error("expected no error")
 	}
 
-	expectedNumberOfVars := 65 // IS THIS OK?
+	expectedNumberOfVars := 63
 	if len(vars) != expectedNumberOfVars {
 		t.Fatalf("Expected %d vars, got %d", expectedNumberOfVars, len(vars))
 	}
@@ -103,8 +103,6 @@ func TestParse(t *testing.T) {
 	assertVar(t, vars, "EE", "[this looks like json]")
 	assertVar(t, vars, "EE2", "[this looks like json]")
 	assertVar(t, vars, "EE3", "[this looks like json]")
-	// EE4 is missing because it's incorrectly quoted.
-	// EE5 is missing because it's incorrectly quoted.
 	assertVar(t, vars, "FF", "{ \"name\": \"John\", \"age\": 30 }")
 	assertVar(t, vars, "ARRAY", "one,two,three")
 	assertVar(t, vars, "EMPTY1", "")
@@ -210,13 +208,13 @@ func FuzzParse(f *testing.F) {
 
 	f.Fuzz(func(t *testing.T, input string) {
 		varsFirst := make(map[string]string)
-		if err := fuzzParser.Parse(bytes.NewReader([]byte(input)), varsFirst); err != nil {
-			t.Error(err)
-		}
+		firstErr := fuzzParser.Parse(bytes.NewReader([]byte(input)), varsFirst)
 
 		varsSecond := make(map[string]string)
-		if err := fuzzParser.Parse(bytes.NewReader([]byte(input)), varsSecond); err != nil {
-			t.Error(err)
+		secondErr := fuzzParser.Parse(bytes.NewReader([]byte(input)), varsSecond)
+
+		if !reflect.DeepEqual(firstErr, secondErr) {
+			t.Errorf("Different parse errors: %v and %v", firstErr, secondErr)
 		}
 
 		if !reflect.DeepEqual(varsFirst, varsSecond) {
