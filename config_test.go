@@ -190,3 +190,14 @@ func TestFromJSONWithInvalidConfigType(t *testing.T) {
 		t.Fatal("incorrect error:", err)
 	}
 }
+
+func TestFromBytesReportsMalformedEntries(t *testing.T) {
+	actual := struct{ Name string }{Name: "unchanged"}
+	err := config.New().FromBytes(&actual, []byte("BROKEN\nNAME=updated\nOTHER='open\n"))
+	if err == nil || err.Error() != "line 1: missing '='\nline 3: unterminated quote" {
+		t.Fatalf("unexpected parse error: %v", err)
+	}
+	if actual.Name != "unchanged" {
+		t.Fatal("invalid input partially updated the configuration")
+	}
+}

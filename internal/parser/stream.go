@@ -9,18 +9,29 @@ import (
 type stream struct {
 	reader  *bufio.Reader
 	current rune
+	line    int
 }
 
-func (s *stream) reset(r io.Reader) {
+func (s *stream) reset(input io.Reader) {
+	s.line = 1
+	s.current = 0
+
 	if s.reader == nil {
-		s.reader = bufio.NewReader(r)
+		s.reader = bufio.NewReader(input)
 	} else {
-		s.reader.Reset(r)
+		s.reader.Reset(input)
 	}
 }
 
 func (s *stream) advance() (err error) {
+	previous := s.current
 	s.current, _, err = s.reader.ReadRune()
+
+	// Treat CRLF as a single line break, including inside quoted values.
+	if s.current == '\r' || (s.current == '\n' && previous != '\r') {
+		s.line++
+	}
+
 	return
 }
 
