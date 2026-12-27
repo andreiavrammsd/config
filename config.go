@@ -10,7 +10,7 @@
 // Input sources:
 // - environment variables
 // - environment variables from files
-// - byte array
+// - byte array or io.Reader
 // - json
 package config
 
@@ -86,13 +86,19 @@ func (c Config) FromEnv(config any) error {
 
 // FromBytes parses config into struct from byte array.
 func (c Config) FromBytes(config any, input []byte) error {
+	return c.FromReader(config, bytes.NewReader(input))
+}
+
+// FromReader reads dotenv configuration from input. The caller retains
+// ownership of the reader and is responsible for closing it if necessary.
+func (c Config) FromReader(config any, input io.Reader) error {
 	if err := validateConfigType(config); err != nil {
 		return err
 	}
 
 	vars := make(map[string]string)
 
-	if err := c.parse(bytes.NewReader(input), vars); err != nil {
+	if err := c.parse(input, vars); err != nil {
 		return err
 	}
 
