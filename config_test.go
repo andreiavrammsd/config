@@ -2,9 +2,12 @@ package config_test
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/andreiavrammsd/config"
 	"github.com/andreiavrammsd/config/testdata"
@@ -72,6 +75,38 @@ func TestFromFileWithMultipleFilesWhenOneIsMissing(t *testing.T) {
 
 	if err.Error() != "open someotherfile: no such file or directory" {
 		t.Fatal("incorrect error message:", err)
+	}
+}
+
+func TestFromReader(t *testing.T) {
+	var cfg struct {
+		URL  string
+		Port int
+	}
+	input := strings.NewReader("HOST=localhost\nPORT=8080\nURL=http://${HOST}")
+	if err := config.New().FromReader(&cfg, iotest.OneByteReader(input)); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.URL != "http://localhost" || cfg.Port != 8080 {
+		t.Fatalf("unexpected configuration: %+v", cfg)
+	}
+}
+
+func TestFromReaderReadError(t *testing.T) {
+	want := errors.New("read failed")
+	err := config.New().FromReader(&struct{}{}, iotest.ErrReader(want))
+	if !errors.Is(err, want) {
+		t.Fatalf("got %v, want %v", err, want)
+	}
+}
+
+func TestFromReaderValidatesBeforeReading(t *testing.T) {
+	input := strings.NewReader("PORT=8080")
+	if err := config.New().FromReader(struct{}{}, input); !errors.Is(err, config.ErrInvalidConfigType) {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if int64(input.Len()) != input.Size() {
+		t.Fatal("input was consumed before validation")
 	}
 }
 

@@ -18,6 +18,7 @@ Input sources:
 - environment variables
 - environment variables from files
 - byte array
+- dotenv data from an `io.Reader` via `config.New().FromReader(&cfg, reader)`
 - json
 
 ```go
