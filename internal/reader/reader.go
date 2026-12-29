@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	tag             = "env"
+	defaultFieldTag = "env"
 	defaultValueTag = "default"
 )
 
@@ -17,16 +17,25 @@ type ValueReader func(*string) string
 
 // ReadToStruct takes a pointer to a struct and a ValueReader function.
 // For each property of the struct it (recursively) generates a key that represents the property.
-// Then binds a value to the property by passing the generated they to the read function.
+// Then binds a value to the property by passing the generated key to the read function.
 //
 // Panics for types different than pointer to a struct.
 func ReadToStruct(structPtr any, readValue ValueReader) error {
-	typ := reflect.TypeOf(structPtr)
-
-	return parse(typ, reflect.ValueOf(structPtr), readValue, "")
+	return ReadToStructWithTag(structPtr, readValue, defaultFieldTag)
 }
 
-func parse(typ reflect.Type, val reflect.Value, readValue ValueReader, path string) error {
+// ReadToStructWithTag uses tag for key lookup, including in nested structs.
+func ReadToStructWithTag(structPtr any, readValue ValueReader, tag string) error {
+	if tag == "" {
+		tag = defaultFieldTag
+	}
+
+	typ := reflect.TypeOf(structPtr)
+
+	return parse(typ, reflect.ValueOf(structPtr), readValue, "", tag)
+}
+
+func parse(typ reflect.Type, val reflect.Value, readValue ValueReader, path, tag string) error {
 	if typ.Kind() == reflect.Pointer {
 		typ = typ.Elem()
 	}
@@ -47,14 +56,14 @@ func parse(typ reflect.Type, val reflect.Value, readValue ValueReader, path stri
 
 		// Parse struct recursively.
 		if field.Type.Kind() == reflect.Struct {
-			if err := parse(field.Type, fieldValue, readValue, path); err != nil {
+			if err := parse(field.Type, fieldValue, readValue, path, tag); err != nil {
 				return err
 			}
 
 			path = ""
 		}
 
-		value := getValue(&field, readValue, path)
+		value := getValue(&field, readValue, path, tag)
 		if value == "" {
 			continue
 		}
@@ -70,9 +79,9 @@ func parse(typ reflect.Type, val reflect.Value, readValue ValueReader, path stri
 	return nil
 }
 
-func getValue(field *reflect.StructField, readValue ValueReader, path string) (value string) {
+func getValue(field *reflect.StructField, readValue ValueReader, path, tag string) (value string) {
 	// Generate key and read value.
-	key := generateKey(field, path)
+	key := generateKey(field, path, tag)
 	value = readValue(&key)
 
 	// If empty, read value from field name.
@@ -88,7 +97,7 @@ func getValue(field *reflect.StructField, readValue ValueReader, path string) (v
 	return
 }
 
-func generateKey(field *reflect.StructField, path string) (key string) {
+func generateKey(field *reflect.StructField, path, tag string) (key string) {
 	// Get configured key.
 	key = field.Tag.Get(tag)
 

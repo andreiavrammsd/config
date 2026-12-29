@@ -58,6 +58,25 @@ go get github.com/andreiavrammsd/config
 
 See [examples](./examples_test.go) and [tests](./config_test.go).
 
+### Custom field tags
+
+Use `WithFieldTag` to choose a tag instead of `env` for `FromEnv`, `FromFile` and `FromBytes`.
+
+```go
+var settings struct {
+    Username string `app:"LOGIN"`
+}
+
+cfg := config.New(config.WithFieldTag("app"))
+if err := cfg.FromBytes(&settings, []byte("LOGIN=alice")); err != nil {
+    log.Fatal(err)
+}
+fmt.Println(settings.Username) // alice
+```
+
+The choice applies to nested fields too. Fields without the selected tag still use their generated
+keys. An empty tag name selects `env`. The `default` and `json` tags keep their usual meaning.
+
 ## Testing and QA tools for development
 
 See [Makefile](./Makefile) and [VS Code setup](.vscode).
